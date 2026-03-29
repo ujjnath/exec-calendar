@@ -1,0 +1,110 @@
+version: '3.9'
+
+services:
+  # ─────────────────────────────────────────
+  # PostgreSQL Database (local dev)
+  # ─────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: exec_calendar_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-exec_calendar}
+      POSTGRES_USER: ${DB_USER:-execapp}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-localdevpass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-execapp}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─────────────────────────────────────────
+  # Spring Boot Backend (Port 8080)
+  # ─────────────────────────────────────────
+  spring-api:
+    build:
+      context: ./backend-spring
+      dockerfile: Dockerfile
+    container_name: exec_calendar_spring
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/exec_calendar}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-execapp}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-localdevpass}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_FROM: ${MAIL_FROM}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Executive Calendar}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-ujj.nath@mykaarma.com}
+    volumes:
+      - ./secrets:/app/secrets:ro
+
+  # ─────────────────────────────────────────
+  # Python FastAPI — Calendar Sync + AI Agent (Port 8000)
+  # ─────────────────────────────────────────
+  python-agent:
+    build:
+      context: ./backend-python
+      dockerfile: Dockerfile
+    container_name: exec_calendar_agent
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      DATABASE_URL: postgresql://${DB_USER:-execapp}:${DB_PASSWORD:-localdevpass}@postgres:5432/${DB_NAME:-exec_calendar}
+      GOOGLE_SERVICE_ACCOUNT_KEY_PATH: ${GOOGLE_SERVICE_ACCOUNT_KEY_PATH:-/app/secrets/service-account-key.json}
+      GOOGLE_DELEGATED_ACCOUNT: ${GOOGLE_DELEGATED_ACCOUNT:-ujj.nath@mykaarma.com}
+      CALENDAR_SYNC_INTERVAL_MINUTES: ${CALENDAR_SYNC_INTERVAL_MINUTES:-30}
+      CALENDAR_SYNC_MONTHS_AHEAD: ${CALENDAR_SYNC_MONTHS_AHEAD:-3}
+      SPRING_API_URL: http://spring-api:8080
+    volumes:
+      - ./secrets:/app/secrets:ro
+
+  # ─────────────────────────────────────────
+  # React Frontend (Port 3000)
+  # ─────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: development
+    container_name: exec_calendar_ui
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_SPRING_API_URL: ${SPRING_API_URL:-http://localhost:8080}
+      VITE_PYTHON_API_URL: ${PYTHON_API_URL:-http://localhost:8000}
+      VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      VITE_DOCKER_SPRING_API_URL: http://spring-api:8080
+      VITE_DOCKER_PYTHON_API_URL: http://python-agent:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - spring-api
+      - python-agent
+
+volumes:
+  pg_data:
+    driver: local

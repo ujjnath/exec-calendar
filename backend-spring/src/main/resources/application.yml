@@ -1,0 +1,144 @@
+spring:
+  application:
+    name: exec-calendar-api
+
+  # ── Database ──────────────────────────────────────────────
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/exec_calendar}
+    username: ${DB_USER:execapp}
+    password: ${DB_PASSWORD:localdevpass}
+    driver-class-name: org.postgresql.Driver
+    # ── For GCP MySQL (swap driver and URL, keep everything else):
+    # driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate          # Flyway manages the schema
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        # For MySQL: org.hibernate.dialect.MySQLDialect
+
+  # ── Flyway Migrations ─────────────────────────────────────
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  # ── Google OAuth2 SSO ──────────────────────────────────────
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope:
+              - openid
+              - profile
+              - email
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+        provider:
+          google:
+            authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
+            token-uri: https://oauth2.googleapis.com/token
+            user-info-uri: https://www.googleapis.com/oauth2/v3/userinfo
+            user-name-attribute: sub
+
+  # ── Email (Gmail / Google Workspace) ──────────────────────
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          ssl:
+            trust: smtp.gmail.com
+    default-encoding: UTF-8
+
+  # ── Thymeleaf (Email Templates) ───────────────────────────
+  thymeleaf:
+    prefix: classpath:/templates/
+    suffix: .html
+    mode: HTML
+    encoding: UTF-8
+    cache: false
+
+server:
+  forward-headers-strategy: framework
+
+# ── App Configuration ──────────────────────────────────────
+app:
+  base-url: ${APP_BASE_URL:http://localhost:3000}
+  admin-email: ${ADMIN_EMAIL:ujj.nath@mykaarma.com}
+  allowed-domain: mykaarma.com      # Only @mykaarma.com emails can log in
+
+  jwt:
+    secret: ${JWT_SECRET:changeme-use-256bit-secret-in-production}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}  # 24 hours
+
+  mail:
+    from: ${MAIL_FROM:ujj.nath@mykaarma.com}
+    from-name: ${MAIL_FROM_NAME:Executive Calendar}
+    # Daily digest cron: 7:00 AM Mon-Fri
+    digest-cron: "0 0 7 * * MON-FRI"
+
+  calendar:
+    sync-interval-minutes: ${CALENDAR_SYNC_INTERVAL_MINUTES:30}
+    sync-months-ahead: ${CALENDAR_SYNC_MONTHS_AHEAD:3}
+    python-agent-url: ${PYTHON_API_URL:http://localhost:8000}
+
+# ── CORS ─────────────────────────────────────────────────────
+cors:
+  allowed-origins:
+    - http://localhost:3000
+    - ${APP_BASE_URL:http://localhost:3000}
+
+# ── Springdoc / Swagger ───────────────────────────────────────
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+
+# ── Logging ──────────────────────────────────────────────────
+logging:
+  level:
+    com.execalendar: DEBUG
+    org.springframework.security: INFO
+    org.springframework.web: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+# ── Actuator ─────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
+
+---
+# ── GCP / Cloud Profile (activate with --spring.profiles.active=cloud) ──
+spring:
+  config:
+    activate:
+      on-profile: cloud
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect

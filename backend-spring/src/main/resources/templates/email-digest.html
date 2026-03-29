@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Executive Calendar Digest</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Arial', sans-serif; background: #f4f4f4; color: #3B3F4B; }
+    .wrapper { max-width: 800px; margin: 24px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+    /* Header */
+    .header { background: #3B3F4B; padding: 28px 36px; display: flex; align-items: center; justify-content: space-between; }
+    .header-logo { display: flex; align-items: center; gap: 12px; }
+    .logo-box { background: #EF6D22; color: #fff; font-weight: 700; font-size: 22px; padding: 6px 12px; border-radius: 6px; letter-spacing: -0.5px; }
+    .header-title { color: #fff; font-size: 18px; font-weight: 600; }
+    .header-subtitle { color: #ccc; font-size: 13px; margin-top: 4px; }
+    /* Digest meta */
+    .meta-bar { background: #EF6D22; padding: 14px 36px; }
+    .meta-bar h1 { color: #fff; font-size: 16px; font-weight: 700; }
+    .meta-bar p  { color: rgba(255,255,255,0.85); font-size: 13px; margin-top: 2px; }
+    /* Week section */
+    .week-section { padding: 24px 36px 0; }
+    .week-label { font-size: 13px; font-weight: 700; color: #EF6D22; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #EF6D22; padding-bottom: 6px; margin-bottom: 12px; }
+    table.cal { width: 100%; border-collapse: collapse; margin-bottom: 28px; font-size: 12px; }
+    table.cal th { background: #3B3F4B; color: #fff; padding: 8px 6px; text-align: center; font-weight: 600; }
+    table.cal th.exec-col { text-align: left; padding-left: 12px; width: 160px; }
+    table.cal td { padding: 7px 6px; text-align: center; border-bottom: 1px solid #f0f0f0; }
+    table.cal td.exec-name { text-align: left; padding-left: 12px; font-weight: 600; color: #3B3F4B; font-size: 12px; white-space: nowrap; }
+    table.cal tr:hover td { background: #FDF0E9; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .badge.available { background: #22c55e; }
+    /* Legend */
+    .legend { padding: 0 36px 20px; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #555; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+    /* Footer */
+    .footer { background: #f7f7f7; border-top: 1px solid #eee; padding: 20px 36px; text-align: center; }
+    .footer p { font-size: 12px; color: #888; line-height: 1.6; }
+    .footer a { color: #EF6D22; text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+    .btn { display: inline-block; background: #EF6D22; color: #fff; padding: 10px 22px; border-radius: 6px; font-size: 13px; font-weight: 700; text-decoration: none; margin-top: 12px; }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-logo">
+      <div class="logo-box">mk</div>
+      <div>
+        <div class="header-title">Executive Calendar</div>
+        <div class="header-subtitle">myKaarma Leadership Visibility</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Meta bar -->
+  <div class="meta-bar">
+    <h1 th:text="${digestType} + ' Executive Availability Digest'">Daily Executive Availability Digest</h1>
+    <p th:text="'Coverage: ' + ${fromDate} + ' – ' + ${toDate}">Coverage: ...</p>
+  </div>
+
+  <!-- Week-by-week calendar tables -->
+  <div th:each="week : ${weeks}" class="week-section">
+    <div class="week-label" th:text="'Week of ' + ${week.label}">Week of ...</div>
+    <table class="cal">
+      <thead>
+        <tr>
+          <th class="exec-col">Executive</th>
+          <th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="entry : ${week.executiveDays}">
+          <td class="exec-name" th:text="${entry.key}">Name</td>
+          <td th:each="ds : ${entry.value}">
+            <span class="badge"
+                  th:style="'background:' + ${ds.color}"
+                  th:text="${ds.label}">✓</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <strong style="font-size:12px; color:#3B3F4B;">Legend:</strong>
+    <div class="legend-item"><span class="legend-dot" style="background:#22c55e;"></span> Available</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#EF6D22;"></span> PTO</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#BF571B;"></span> OOO</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#0377B3;"></span> Travel</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#CDDC39;"></span> Holiday</div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <a th:href="${appUrl}" class="btn">View Live Dashboard →</a>
+    <p style="margin-top:16px;">
+      Hi <span th:text="${recipientName}">there</span> — you're receiving this because you're subscribed
+      to executive calendar digest emails from myKaarma.
+    </p>
+    <p style="margin-top:8px;">
+      <a th:href="${unsubscribeUrl}">Unsubscribe</a> · 
+      <a th:href="${appUrl + '/settings/subscriptions'}">Manage preferences</a>
+    </p>
+    <p style="margin-top:12px; color: #bbb;">© 2026 myKaarma · All rights reserved</p>
+  </div>
+
+</div>
+</body>
+</html>
